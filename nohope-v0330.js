@@ -223,7 +223,7 @@
     if(!btn){btn=document.createElement('button');btn.type='button';btn.dataset.adminTab='nohope';btn.innerHTML='<b>No-Hope-A</b><small>Groups & knockouts</small>';const players=q('[data-admin-tab="players"]',nav);players?nav.insertBefore(btn,players):nav.appendChild(btn)}
     if(!q('[data-admin-panel="nohope"]')){
       const players=q('[data-admin-panel="players"]');const panel=document.createElement('div');panel.className='admin-tab-panel hidden';panel.dataset.adminPanel='nohope';
-      panel.innerHTML='<section class="card nohope-admin-hero"><div class="section-head"><div><div class="kicker">Competition control</div><h3>🚫 No-Hope-A League</h3><div class="muted">The Chumpions format with smaller groups: 4 groups of 5, double round robin, top 4 qualify, then Round of 16 to Final.</div></div><span class="chip good">4 × 5</span></div><div class="notice">Group scoring: 3 points win · 1 draw · 0 loss. Knockouts: Super 6 points → closest first-goal prediction → Admin decision if still level.</div><div id="adminNohopeCurrentWeek"></div></section><section class="card"><div class="section-head"><div><div class="kicker">Live group stage</div><h3>Standings</h3><div class="muted">Each player plays the other four players twice. Every five-player group has one bye each matchday.</div></div></div><div id="adminNohopeStandings"></div><div id="adminNohopeConfirm"></div></section><section class="card"><div class="section-head"><div><div class="kicker">Knockout stage</div><h3>Road to the Final</h3><div class="muted">Top four from every group make the Round of 16. Winners feed the bracket automatically.</div></div><span class="chip">R16 → Final</span></div><div id="adminNohopeKnockout"></div></section><section class="card"><div class="section-head"><div><div class="kicker">Group setup</div><h3>Players & groups</h3><div class="muted">Exactly 5 players per group. Choose A, B, C, D or Not entered.</div></div></div><label class="latest-picks-search"><span>🔎</span><input id="nohopePlayerSearch" type="search" placeholder="Search player…" autocomplete="off"></label><div id="adminNohopeRoster"></div></section>';
+      panel.innerHTML='<section class="card"><div class="section-head"><div><div class="kicker">Competition control</div><h3>🚫 No-Hope-A League</h3><div class="muted">The Chumpions format with smaller groups: 4 groups of 5, double round robin, top 4 qualify, then Round of 16 to Final.</div></div><span class="chip good">4 × 5</span></div><div class="notice">Group scoring: 3 points win · 1 draw · 0 loss. Knockouts: Super 6 points → closest first-goal prediction → Admin decision if still level.</div><div id="adminNohopeCurrentWeek"></div></section><section class="card"><div class="section-head"><div><div class="kicker">Live group stage</div><h3>Standings</h3><div class="muted">Each player plays the other four players twice. Every five-player group has one bye each matchday.</div></div></div><div id="adminNohopeStandings"></div><div id="adminNohopeConfirm"></div></section><section class="card"><div class="section-head"><div><div class="kicker">Knockout stage</div><h3>Road to the Final</h3><div class="muted">Top four from every group make the Round of 16. Winners feed the bracket automatically.</div></div><span class="chip">R16 → Final</span></div><div id="adminNohopeKnockout"></div></section><section class="card"><div class="section-head"><div><div class="kicker">Group setup</div><h3>Players & groups</h3><div class="muted">Exactly 5 players per group. Choose A, B, C, D or Not entered.</div></div></div><label class="latest-picks-search"><span>🔎</span><input id="nohopePlayerSearch" type="search" placeholder="Search player…" autocomplete="off"></label><div id="adminNohopeRoster"></div></section>';
       players?.parentNode?.insertBefore(panel,players);
     }
     if(!nav.dataset.nohopeBound){
@@ -250,6 +250,37 @@
       confirmBox.innerHTML=confirmGroupHTML();
       ko.innerHTML=knockoutHTML(true);
       roster.innerHTML=rosterHTML();
+      // Admin-only: reuse the Chumpions presentation classes, not its data or actions.
+      const aliases={
+        'nohope-groups':'chumpions-groups','nohope-group-card':'chumpions-group-card',
+        'nohope-group-title':'chumpions-group-title','nohope-table-wrap':'chumpions-table-wrap',
+        'nohope-table':'chumpions-table','nohope-roster':'chumpions-roster',
+        'nohope-roster-row':'chumpions-roster-row'
+      };
+      function matchAdminStyle(root){
+        for(const [from,to] of Object.entries(aliases)){
+          root.querySelectorAll('.'+from).forEach(el=>{el.classList.remove(from);el.classList.add(to)});
+        }
+        root.querySelectorAll('table.chumpions-table th').forEach(th=>{
+          if(th.textContent.trim()==='S6')th.classList.add('cup-s6-cell');
+        });
+      }
+      matchAdminStyle(stand);matchAdminStyle(roster);
+      ko.querySelectorAll('.nohope-knockout').forEach(el=>{el.className='chumpions-bracket'});
+      ko.querySelectorAll('.nohope-stage').forEach(el=>{el.className='chumpions-stage'});
+      ko.querySelectorAll('.nohope-stage-head').forEach(el=>{el.className='chumpions-stage-head'});
+      ko.querySelectorAll('.nohope-ko-match').forEach(el=>{
+        const [left,right,note,controls]=Array.from(el.children);
+        if(!left||!right||!note)return;
+        const line=document.createElement('div');line.className='chumpions-ko-line';
+        const score=document.createElement('strong');score.className='chumpions-score';
+        score.textContent=(left.querySelector('strong')?.textContent||'—')+' – '+(right.querySelector('strong')?.textContent||'—');
+        left.querySelector('strong')?.remove();right.querySelector('strong')?.remove();
+        right.classList.add('right');line.append(left,score,right);
+        el.classList.add('chumpions-ko-match');el.classList.remove('nohope-ko-match');
+        note.classList.add('chumpions-ko-note');el.prepend(line);
+        if(controls){controls.className='chumpions-admin-choice';const buttons=document.createElement('div');controls.querySelectorAll('button').forEach(b=>{b.classList.add('secondary','small');buttons.append(b)});controls.append(buttons)}
+      });
       bindAdminActions();
       syncRoundToggle(false);
     }catch(err){
@@ -259,7 +290,7 @@
 
   function bindAdminActions(){
     q('#nohopePlayerSearch')?.addEventListener('input',()=>{
-      const holder=q('#adminNohopeRoster');if(holder){holder.innerHTML=rosterHTML();bindRosterSelects()}
+      const holder=q('#adminNohopeRoster');if(holder){holder.innerHTML=rosterHTML().replace(/nohope-roster-row/g,'chumpions-roster-row').replace(/nohope-roster/g,'chumpions-roster');bindRosterSelects()}
     });
     bindRosterSelects();
 
